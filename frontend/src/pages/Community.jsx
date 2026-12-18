@@ -10,22 +10,33 @@ const emptyForm = {
     description: '',
 }
 
+const emptySearch = {
+    origin: '',
+    destination: '',
+}
+
 function Community() {
     const [activeTab, setActiveTab] = useState('buddies')
     const [buddyTab, setBuddyTab] = useState('discover')
 
+    // Travel plan states
     const [travelPlans, setTravelPlans] = useState([])
     const [myPlans, setMyPlans] = useState([])
-
     const [loadingPlans, setLoadingPlans] = useState(true)
     const [planError, setPlanError] = useState('')
     const [success, setSuccess] = useState('')
     const [actionError, setActionError] = useState('')
 
+    // Create travel plan states
     const [showForm, setShowForm] = useState(false)
     const [form, setForm] = useState({ ...emptyForm })
     const [submitting, setSubmitting] = useState(false)
     const [cancellingId, setCancellingId] = useState(null)
+
+    // Search states
+    const [searchForm, setSearchForm] = useState({ ...emptySearch })
+    const [appliedSearch, setAppliedSearch] = useState(null)
+    const [searchError, setSearchError] = useState('')
 
     const tabs = [
         { id: 'buddies', label: 'Travel Buddies', icon: '🤝' },
@@ -33,14 +44,37 @@ function Community() {
         { id: 'connections', label: 'My Connections', icon: '🔗' },
     ]
 
+    const inputClass =
+        'w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100'
+
+    const primaryButton =
+        'rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50'
+
+    const secondaryButton =
+        'rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50'
+
+    const busy =
+        loadingPlans || submitting || cancellingId !== null
+
     // Fetch available and personal travel plans
-    async function fetchTravelPlans() {
+    async function fetchTravelPlans(filters = appliedSearch) {
         setLoadingPlans(true)
         setPlanError('')
 
         try {
+            let endpoint = '/travel-plans'
+
+            if (filters) {
+                const params = new URLSearchParams({
+                    origin: filters.origin,
+                    destination: filters.destination,
+                })
+
+                endpoint = `/travel-plans/search?${params.toString()}`
+            }
+
             const [available, personal] = await Promise.all([
-                communityRequest('/travel-plans'),
+                communityRequest(endpoint),
                 communityRequest('/travel-plans/my-plans'),
             ])
 
@@ -54,10 +88,10 @@ function Community() {
     }
 
     useEffect(() => {
-        fetchTravelPlans()
+        fetchTravelPlans(null)
     }, [])
 
-    // Update form fields
+    // Update create form fields
     function handleChange(event) {
         const { name, value } = event.target
 
@@ -65,6 +99,56 @@ function Community() {
             ...previous,
             [name]: value,
         }))
+    }
+
+    // Update search form fields
+    function handleSearchChange(event) {
+        const { name, value } = event.target
+
+        setSearchForm((previous) => ({
+            ...previous,
+            [name]: value,
+        }))
+
+        setSearchError('')
+    }
+
+    // Search travel buddies
+    async function searchTravelBuddies(event) {
+        event.preventDefault()
+
+        setSearchError('')
+        setSuccess('')
+        setActionError('')
+
+        const origin = searchForm.origin.trim()
+        const destination = searchForm.destination.trim()
+
+        if (!origin || !destination) {
+            setSearchError('Please enter both locations.')
+            return
+        }
+
+        if (origin.toLowerCase() === destination.toLowerCase()) {
+            setSearchError('Origin and destination must be different.')
+            return
+        }
+
+        const filters = { origin, destination }
+
+        setAppliedSearch(filters)
+        setBuddyTab('discover')
+
+        await fetchTravelPlans(filters)
+    }
+
+    // Reset route search
+    async function resetSearch() {
+        setSearchForm({ ...emptySearch })
+        setAppliedSearch(null)
+        setSearchError('')
+
+        await fetchTravelPlans(null)
     }
 
     // Create travel plan
@@ -155,7 +239,7 @@ function Community() {
         })
     }
 
-    // Minimum departure time in local timezone
+    // Minimum departure time
     function getMinimumDateTime() {
         const now = new Date()
 
@@ -168,15 +252,6 @@ function Community() {
 
     const displayedPlans =
         buddyTab === 'discover' ? travelPlans : myPlans
-
-    const inputClass =
-        'w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100'
-
-    const primaryButton =
-        'rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50'
-
-    const secondaryButton =
-        'rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50'
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -290,8 +365,8 @@ function Community() {
 
                                 <button
                                     type="button"
-                                    onClick={fetchTravelPlans}
-                                    disabled={loadingPlans || submitting || cancellingId !== null}
+                                    onClick={() => fetchTravelPlans()}
+                                    disabled={busy}
                                     className={secondaryButton}
                                 >
                                     ↻ Refresh
@@ -299,7 +374,7 @@ function Community() {
 
                                 <button
                                     type="button"
-                                    disabled={submitting}
+                                    disabled={busy}
                                     onClick={() => {
                                         setShowForm(!showForm)
                                         setActionError('')
@@ -447,7 +522,7 @@ function Community() {
 
                                         <button
                                             type="submit"
-                                            disabled={submitting}
+                                            disabled={busy}
                                             className={primaryButton}
                                         >
                                             {submitting
@@ -503,6 +578,131 @@ function Community() {
 
                         </div>
 
+                        {/* ====================================== */}
+                        {/* ROUTE SEARCH                           */}
+                        {/* ====================================== */}
+
+                        {buddyTab === 'discover' && (
+                            <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+
+                                <h3 className="text-lg font-bold">
+                                    Search Travel Buddies
+                                </h3>
+
+                                <p className="mt-1 text-sm text-slate-500">
+                                    Find people travelling on your route.
+                                </p>
+
+                                <form
+                                    onSubmit={searchTravelBuddies}
+                                    className="mt-5 grid gap-4 md:grid-cols-2"
+                                >
+
+                                    <div>
+                                        <label
+                                            htmlFor="search-origin"
+                                            className="mb-2 block text-sm font-semibold"
+                                        >
+                                            From
+                                        </label>
+
+                                        <input
+                                            id="search-origin"
+                                            name="origin"
+                                            type="text"
+                                            value={searchForm.origin}
+                                            onChange={handleSearchChange}
+                                            placeholder="Starting location"
+                                            maxLength={255}
+                                            required
+                                            className={inputClass}
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label
+                                            htmlFor="search-destination"
+                                            className="mb-2 block text-sm font-semibold"
+                                        >
+                                            To
+                                        </label>
+
+                                        <input
+                                            id="search-destination"
+                                            name="destination"
+                                            type="text"
+                                            value={searchForm.destination}
+                                            onChange={handleSearchChange}
+                                            placeholder="Your destination"
+                                            maxLength={255}
+                                            required
+                                            className={inputClass}
+                                        />
+                                    </div>
+
+                                    {searchError && (
+                                        <p
+                                            role="alert"
+                                            className="text-sm font-medium text-red-600 md:col-span-2"
+                                        >
+                                            {searchError}
+                                        </p>
+                                    )}
+
+                                    <div className="flex flex-wrap gap-3 md:col-span-2">
+
+                                        <button
+                                            type="submit"
+                                            disabled={busy}
+                                            className={primaryButton}
+                                        >
+                                            🔍 Search Travel Buddies
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={resetSearch}
+                                            className={secondaryButton}
+                                        >
+                                            Reset
+                                        </button>
+
+                                    </div>
+
+                                </form>
+
+                            </div>
+                        )}
+
+                        {/* Applied Search Information */}
+                        {buddyTab === 'discover' &&
+                            appliedSearch &&
+                            !loadingPlans &&
+                            !planError && (
+
+                                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+
+                                    <div>
+                                        <p className="text-sm font-semibold text-emerald-800">
+                                            Showing results for
+                                        </p>
+
+                                        <p className="mt-1 font-bold text-emerald-900">
+                                            {appliedSearch.origin} → {appliedSearch.destination}
+                                        </p>
+                                    </div>
+
+                                    <span className="text-sm font-medium text-emerald-700">
+                                        {travelPlans.length}{' '}
+                                        {travelPlans.length === 1
+                                            ? 'travel plan found'
+                                            : 'travel plans found'}
+                                    </span>
+
+                                </div>
+                            )}
+
                         {/* Loading State */}
                         {loadingPlans && (
                             <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center">
@@ -552,14 +752,29 @@ function Community() {
 
                                     <p className="mt-2 text-slate-500">
                                         {buddyTab === 'discover'
-                                            ? 'There are no available travel plans right now.'
+                                            ? appliedSearch
+                                                ? 'No available travel plans match your route. Try another route or reset the search.'
+                                                : 'There are no available travel plans right now.'
                                             : 'Create your first travel plan and find people going your way.'}
                                     </p>
+
+                                    {buddyTab === 'discover' &&
+                                        appliedSearch && (
+                                            <button
+                                                type="button"
+                                                onClick={resetSearch}
+                                                disabled={busy}
+                                                className={`mt-5 ${secondaryButton}`}
+                                            >
+                                                Show All Travel Buddies
+                                            </button>
+                                        )}
 
                                     {buddyTab === 'my-plans' && (
                                         <button
                                             type="button"
                                             onClick={() => setShowForm(true)}
+                                            disabled={busy}
                                             className={`mt-5 ${primaryButton}`}
                                         >
                                             + Create Travel Plan
@@ -663,7 +878,7 @@ function Community() {
 
                                                         <button
                                                             type="button"
-                                                            disabled={cancellingId !== null || submitting}
+                                                            disabled={busy}
                                                             onClick={() =>
                                                                 cancelTravelPlan(plan.id)
                                                             }
@@ -704,7 +919,9 @@ function Community() {
 
                         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center">
 
-                            <div className="text-5xl">👥</div>
+                            <div className="text-5xl">
+                                👥
+                            </div>
 
                             <h3 className="mt-4 text-xl font-bold">
                                 Find your community
@@ -736,7 +953,9 @@ function Community() {
 
                         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center">
 
-                            <div className="text-5xl">🔗</div>
+                            <div className="text-5xl">
+                                🔗
+                            </div>
 
                             <h3 className="mt-4 text-xl font-bold">
                                 Build your travel network
