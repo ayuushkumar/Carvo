@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { communityRequest } from '../services/communityApi'
 import ConnectButton from '../components/ConnectButton.jsx'
 import CommunityConnections from '../components/CommunityConnections.jsx'
+import { ConnectionProvider, useConnections } from '../context/ConnectionContext.jsx'
 
 const emptyForm = {
     origin: '',
@@ -18,6 +19,7 @@ const emptySearch = {
 }
 
 function Community() {
+    const { refreshConnections } = useConnections()
     const [activeTab, setActiveTab] = useState('buddies')
     const [buddyTab, setBuddyTab] = useState('discover')
 
@@ -89,10 +91,15 @@ function Community() {
         }
     }
 
-    useEffect(() => {
-        fetchTravelPlans(null)
-    }, [])
+useEffect(() => {
 
+    if (activeTab === 'buddies') {
+
+        refreshConnections()
+
+    }
+
+}, [activeTab, refreshConnections])
     // Update create form fields
     function handleChange(event) {
         const { name, value } = event.target
@@ -367,7 +374,10 @@ function Community() {
 
                                 <button
                                     type="button"
-                                    onClick={() => fetchTravelPlans()}
+                                    onClick={() => {
+                                        fetchTravelPlans()
+                                        refreshConnections()
+                                    }}
                                     disabled={busy}
                                     className={secondaryButton}
                                 >
@@ -924,4 +934,10 @@ function Community() {
     )
 }
 
-export default Community
+export default function CommunityPage() {
+    return (
+        <ConnectionProvider>
+            <Community />
+        </ConnectionProvider>
+    )
+}

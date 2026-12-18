@@ -1,110 +1,41 @@
 
-import { useState, useEffect } from 'react'
-import { communityRequest } from '../services/communityApi'
+import { useState } from 'react'
+import { useConnections } from '../context/ConnectionContext.jsx'
 
 function ConnectButton({ userId, userName }) {
 
-    const [status, setStatus] = useState(null)
-    const [loading, setLoading] = useState(true)
-    const [sending, setSending] = useState(false)
+    const {
+        loading,
+        error: connectionError,
+        getConnectionStatus,
+        sendConnectionRequest,
+        isSending,
+        refreshConnections,
+    } = useConnections()
 
     const [showForm, setShowForm] = useState(false)
     const [message, setMessage] = useState('')
-
     const [error, setError] = useState('')
     const [success, setSuccess] = useState('')
 
-    // Check existing connection status
-    useEffect(() => {
+    const status = getConnectionStatus(userId)
+    const sending = isSending(userId)
 
-        let active = true
-
-        async function checkConnectionStatus() {
-
-            setLoading(true)
-            setError('')
-            setStatus(null)
-
-            try {
-                const [incoming, outgoing] = await Promise.all([
-                    communityRequest('/connections/incoming'),
-                    communityRequest('/connections/outgoing'),
-                ])
-
-                if (!active) return
-
-                const outgoingRequest = outgoing.find(
-                    (request) => request.receiverId === userId
-                )
-
-                const incomingRequest = incoming.find(
-                    (request) => request.senderId === userId
-                )
-
-                if (outgoingRequest) {
-
-                    setStatus(outgoingRequest.status)
-
-                } else if (incomingRequest) {
-
-                    if (incomingRequest.status === 'PENDING') {
-                        setStatus('INCOMING')
-                    } else {
-                        setStatus(incomingRequest.status)
-                    }
-
-                } else {
-
-                    setStatus('NONE')
-
-                }
-
-            } catch (error) {
-
-                if (active) {
-                    setError(error.message)
-                }
-
-            } finally {
-
-                if (active) {
-                    setLoading(false)
-                }
-
-            }
-        }
-
-        checkConnectionStatus()
-
-        return () => {
-            active = false
-        }
-
-    }, [userId])
-
-    // Send connection request
-    async function sendConnectionRequest(event) {
+    async function handleSendRequest(event) {
 
         event.preventDefault()
 
-        if (sending || status !== 'NONE') return
+        if (sending || loading || connectionError || status !== 'NONE') {
+            return
+        }
 
         setError('')
         setSuccess('')
-        setSending(true)
 
         try {
 
-            const response = await communityRequest(
-                '/connections',
-                'POST',
-                {
-                    receiverId: userId,
-                    message: message.trim(),
-                }
-            )
+            await sendConnectionRequest(userId, message)
 
-            setStatus(response.status || 'PENDING')
             setShowForm(false)
             setMessage('')
 
@@ -116,156 +47,216 @@ function ConnectButton({ userId, userName }) {
 
             setError(error.message)
 
-        } finally {
-
-            setSending(false)
-
         }
     }
 
     return (
+
         <div className="mt-4 w-full">
 
-            {/* Loading */}
+            {/* Loading State */}
+
             {loading && (
+
                 <p className="text-sm text-slate-500">
                     Checking connection status...
                 </p>
+
             )}
 
-            {/* Error */}
+            {/* Shared API Error */}
+
+            {connectionError && !loading && (
+
+                <div className="rounded-xl bg-red-50 p-3">
+
+                    <p className="text-sm text-red-600">
+                        {connectionError}
+                    </p>
+
+                    <button
+                        type="button"
+                        onClick={refreshConnections}
+                        className="mt-2 text-sm font-semibold text-red-700 underline"
+                    >
+                        Retry
+                    </button>
+
+                </div>
+
+            )}
+
+            {/* Action Error */}
+
             {error && (
-                <div
+
+                <p
                     role="alert"
-                    className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                    className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-600"
                 >
                     {error}
-                </div>
+                </p>
+
             )}
 
-            {/* Success */}
+            {/* Success Message */}
+
             {success && (
-                <div
+
+                <p
                     role="status"
-                    className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"
+                    className="mb-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700"
                 >
                     {success}
-                </div>
+                </p>
+
             )}
 
-            {/* Connect Button */}
-            {!loading && status === 'NONE' && !showForm && (
-                <button
-                    type="button"
-                    onClick={() => {
-                        setShowForm(true)
-                        setError('')
-                    }}
-                    className="w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800"
-                >
-                    + Connect
-                </button>
-            )}
+            {/* Connection Status */}
 
-            {/* Connection Request Form */}
-            {!loading && status === 'NONE' && showForm && (
-                <form
-                    onSubmit={sendConnectionRequest}
-                    className="rounded-xl border border-slate-200 bg-slate-50 p-4"
-                >
+            {!loading && !connectionError && (
 
-                    <h4 className="font-bold text-slate-900">
-                        Connect with {userName}
-                    </h4>
+                <>
 
-                    <p className="mt-2 text-xs text-slate-500">
-                        Introduce yourself and explain why
-                        you would like to connect.
-                    </p>
+                    {/* No Existing Connection */}
 
-                    <textarea
-                        aria-label="Connection request message"
-                        value={message}
-                        onChange={(event) =>
-                            setMessage(event.target.value)
-                        }
-                        placeholder="Hey! Would you like to be my travel buddy?"
-                        maxLength={500}
-                        rows={4}
-                        disabled={sending}
-                        className="mt-4 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
-                    />
+                    {status === 'NONE' && (
 
-                    <p className="mt-1 text-right text-xs text-slate-500">
-                        {message.length}/500
-                    </p>
+                        <>
 
-                    <div className="mt-4 flex flex-wrap gap-2">
+                            {!showForm ? (
 
-                        <button
-                            type="submit"
-                            disabled={sending}
-                            className="flex-1 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
-                        >
-                            {sending
-                                ? 'Sending...'
-                                : 'Send Request'}
-                        </button>
+                                <button
+                                    type="button"
+                                    disabled={sending}
+                                    onClick={() => {
+                                        setShowForm(true)
+                                        setError('')
+                                        setSuccess('')
+                                    }}
+                                    className="w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+                                >
+                                    {sending
+                                        ? 'Sending Request...'
+                                        : '+ Connect'}
+                                </button>
 
-                        <button
-                            type="button"
-                            disabled={sending}
-                            onClick={() => {
-                                setShowForm(false)
-                                setError('')
-                            }}
-                            className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50"
-                        >
-                            Cancel
-                        </button>
+                            ) : (
 
-                    </div>
+                                <form
+                                    onSubmit={handleSendRequest}
+                                    className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+                                >
 
-                </form>
-            )}
+                                    <p className="text-sm font-semibold text-slate-700">
+                                        Connect with {userName}
+                                    </p>
 
-            {/* Outgoing Pending Request */}
-            {!loading && status === 'PENDING' && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-700">
-                    ⏳ Request Pending
-                </div>
-            )}
+                                    <textarea
+                                        value={message}
+                                        onChange={(event) =>
+                                            setMessage(event.target.value)
+                                        }
+                                        placeholder="Write a message (optional)"
+                                        maxLength={500}
+                                        rows={4}
+                                        disabled={sending}
+                                        className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                                    />
 
-            {/* Incoming Request */}
-            {!loading && status === 'INCOMING' && (
-                <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-center">
+                                    <p className="text-right text-xs text-slate-500">
+                                        {message.length}/500
+                                    </p>
 
-                    <p className="text-sm font-semibold text-blue-700">
-                        Incoming Connection Request
-                    </p>
+                                    <div className="flex flex-wrap gap-2">
 
-                    <p className="mt-1 text-xs text-blue-600">
-                        Open My Connections to accept or reject this request.
-                    </p>
+                                        <button
+                                            type="submit"
+                                            disabled={sending}
+                                            className="flex-1 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                                        >
+                                            {sending
+                                                ? 'Sending...'
+                                                : 'Send Request'}
+                                        </button>
 
-                </div>
-            )}
+                                        <button
+                                            type="button"
+                                            disabled={sending}
+                                            onClick={() => {
+                                                setShowForm(false)
+                                                setMessage('')
+                                                setError('')
+                                            }}
+                                            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                                        >
+                                            Cancel
+                                        </button>
 
-            {/* Accepted Connection */}
-            {!loading && status === 'ACCEPTED' && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-700">
-                    ✓ Connected
-                </div>
-            )}
+                                    </div>
 
-            {/* Rejected Connection */}
-            {!loading && status === 'REJECTED' && (
-                <div className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-center text-sm font-semibold text-slate-500">
-                    Connection Request Declined
-                </div>
+                                </form>
+
+                            )}
+
+                        </>
+
+                    )}
+
+                    {/* Pending Outgoing Request */}
+
+                    {status === 'PENDING' && (
+
+                        <div className="rounded-xl bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-700">
+                            ⏳ Request Pending
+                        </div>
+
+                    )}
+
+                    {/* Incoming Request */}
+
+                    {status === 'INCOMING' && (
+
+                        <div className="rounded-xl bg-blue-50 p-3 text-center">
+
+                            <p className="text-sm font-semibold text-blue-700">
+                                Incoming Connection Request
+                            </p>
+
+                            <p className="mt-1 text-xs text-blue-600">
+                                Open My Connections to accept or reject this request.
+                            </p>
+
+                        </div>
+
+                    )}
+
+                    {/* Accepted Connection */}
+
+                    {status === 'ACCEPTED' && (
+
+                        <div className="rounded-xl bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-700">
+                            ✓ Connected
+                        </div>
+
+                    )}
+
+                    {/* Rejected Connection */}
+
+                    {status === 'REJECTED' && (
+
+                        <div className="rounded-xl bg-slate-100 px-4 py-3 text-center text-sm font-semibold text-slate-600">
+                            Connection Request Declined
+                        </div>
+
+                    )}
+
+                </>
+
             )}
 
         </div>
+
     )
 }
 

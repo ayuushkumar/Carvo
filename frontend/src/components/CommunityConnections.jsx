@@ -1,4 +1,4 @@
-
+import { useConnections } from '../context/ConnectionContext.jsx'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { communityRequest } from '../services/communityApi'
@@ -19,8 +19,7 @@ const statusStyles = {
 }
 
 function CommunityConnections() {
-
-    // Dashboard states
+    const { refreshConnections } = useConnections()
     const [activeTab, setActiveTab] = useState('incoming')
     const [incoming, setIncoming] = useState([])
     const [outgoing, setOutgoing] = useState([])
@@ -111,7 +110,10 @@ function CommunityConnections() {
 
             }
 
-            await fetchConnections()
+            await Promise.all([
+                fetchConnections(),
+                refreshConnections(),
+            ])
 
         } catch (error) {
 
