@@ -1,4 +1,4 @@
-import { useConnections } from '../context/ConnectionContext.jsx'
+import { useConnections } from '../hooks/useConnections.js'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { communityRequest } from '../services/communityApi'
@@ -68,9 +68,44 @@ function CommunityConnections() {
         }
     }
 
-    useEffect(() => {
-        fetchConnections()
-    }, [])
+useEffect(() => {
+
+    let active = true
+
+    Promise.all([
+        communityRequest('/connections/incoming'),
+        communityRequest('/connections/outgoing'),
+        communityRequest('/connections/my-connections'),
+    ])
+        .then(([received, sent, accepted]) => {
+
+            if (!active) return
+
+            setIncoming(received)
+            setOutgoing(sent)
+            setConnections(accepted)
+
+        })
+        .catch((error) => {
+
+            if (!active) return
+
+            setError(error.message)
+
+        })
+        .finally(() => {
+
+            if (active) {
+                setLoading(false)
+            }
+
+        })
+
+    return () => {
+        active = false
+    }
+
+}, [])
 
     // Accept or reject a request
     async function respondToRequest(request, status) {

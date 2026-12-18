@@ -97,23 +97,7 @@ function RideDetails() {
     if (!ride) {
         return (
             <div className="min-h-screen bg-slate-50 text-slate-900">
-                <header className="border-b border-slate-200 bg-white">
-                    <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-                        <Link
-                            to="/"
-                            className="text-2xl font-bold text-emerald-700"
-                        >
-                            carvo.
-                        </Link>
 
-                        <Link
-                            to="/rides"
-                            className="text-sm font-semibold text-slate-600 hover:text-emerald-700"
-                        >
-                            ← Back to rides
-                        </Link>
-                    </nav>
-                </header>
 
                 <main className="mx-auto max-w-2xl px-6 py-20 text-center">
                     <div className="text-5xl">🚗</div>
@@ -157,23 +141,7 @@ function RideDetails() {
         <div className="min-h-screen bg-slate-50 text-slate-900">
 
             {/* Header */}
-            <header className="border-b border-slate-200 bg-white">
-                <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-                    <Link
-                        to="/"
-                        className="text-2xl font-bold text-emerald-700"
-                    >
-                        carvo.
-                    </Link>
 
-                    <Link
-                        to="/rides"
-                        className="text-sm font-semibold text-slate-600 hover:text-emerald-700"
-                    >
-                        ← Back to rides
-                    </Link>
-                </nav>
-            </header>
 
             <main className="mx-auto grid max-w-6xl gap-8 px-6 py-12 lg:grid-cols-3">
 

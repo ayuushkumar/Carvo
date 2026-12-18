@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { useConnections } from '../context/ConnectionContext.jsx'
+import { useConnections } from '../hooks/useConnections.js'
 
 function ConnectButton({ userId, userName }) {
 

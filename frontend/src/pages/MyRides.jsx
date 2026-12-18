@@ -39,6 +39,72 @@ function formatTime(dateTime) {
     minute: '2-digit',
   })
 }
+async function loadDashboardData(token, signal) {
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+  }
+
+  const [bookingResponse, rideResponse] = await Promise.all([
+    fetch(`${API_URL}/bookings/my-bookings`, {
+      headers,
+      signal,
+    }),
+    fetch(`${API_URL}/rides/my-rides`, {
+      headers,
+      signal,
+    }),
+  ])
+
+  const bookingData = await bookingResponse.json()
+  const rideData = await rideResponse.json()
+
+  if (!bookingResponse.ok) {
+    throw new Error(
+      bookingData.message || 'Unable to load your bookings.'
+    )
+  }
+
+  if (!rideResponse.ok) {
+    throw new Error(
+      rideData.message || 'Unable to load your offered rides.'
+    )
+  }
+
+  const formattedBookings = bookingData.map((booking) => ({
+    id: booking.bookingId,
+    from: booking.origin,
+    to: booking.destination,
+    dateTime: booking.departureTime,
+    departure: formatTime(booking.departureTime),
+    date: formatDate(booking.departureTime),
+    driver: booking.driverName,
+    price: Number(booking.pricePerSeat || 0),
+    seats: booking.seatsBooked,
+    status: getJourneyStatus(
+      booking.departureTime,
+      booking.status
+    ),
+    bookingStatus: booking.status,
+  }))
+
+  const formattedRides = rideData.map((ride) => ({
+    id: ride.id,
+    from: ride.origin,
+    to: ride.destination,
+    dateTime: ride.departureTime,
+    departure: formatTime(ride.departureTime),
+    date: formatDate(ride.departureTime),
+    price: Number(ride.pricePerSeat || 0),
+    seats: ride.availableSeats,
+    status: getJourneyStatus(ride.departureTime),
+  }))
+
+  return {
+    formattedBookings,
+    formattedRides,
+  }
+}
 
 function MyRides() {
   const navigate = useNavigate()
@@ -55,82 +121,79 @@ function MyRides() {
   const [cancellingId, setCancellingId] = useState(null)
 
   const fetchDashboardData = async () => {
+
     try {
+
       setLoading(true)
       setError('')
 
       const token = localStorage.getItem('carvoToken')
 
       if (!token) {
-        navigate('/login')
+        navigate('/login', { replace: true })
         return
       }
 
-      const headers = {
-        Authorization: `Bearer ${token}`,
-      }
-
-      const [bookingResponse, rideResponse] = await Promise.all([
-        fetch(`${API_URL}/bookings/my-bookings`, { headers }),
-        fetch(`${API_URL}/rides/my-rides`, { headers }),
-      ])
-
-      const bookingData = await bookingResponse.json()
-      const rideData = await rideResponse.json()
-
-      if (!bookingResponse.ok) {
-        throw new Error(
-          bookingData.message || 'Unable to load your bookings.'
-        )
-      }
-
-      if (!rideResponse.ok) {
-        throw new Error(
-          rideData.message || 'Unable to load your offered rides.'
-        )
-      }
-
-      const formattedBookings = bookingData.map((booking) => ({
-        id: booking.bookingId,
-        from: booking.origin,
-        to: booking.destination,
-        dateTime: booking.departureTime,
-        departure: formatTime(booking.departureTime),
-        date: formatDate(booking.departureTime),
-        driver: booking.driverName,
-        price: Number(booking.pricePerSeat || 0),
-        seats: booking.seatsBooked,
-        status: getJourneyStatus(
-          booking.departureTime,
-          booking.status
-        ),
-        bookingStatus: booking.status,
-      }))
-
-      const formattedRides = rideData.map((ride) => ({
-        id: ride.id,
-        from: ride.origin,
-        to: ride.destination,
-        dateTime: ride.departureTime,
-        departure: formatTime(ride.departureTime),
-        date: formatDate(ride.departureTime),
-        price: Number(ride.pricePerSeat || 0),
-        seats: ride.availableSeats,
-        status: getJourneyStatus(ride.departureTime),
-      }))
+      const {
+        formattedBookings,
+        formattedRides,
+      } = await loadDashboardData(token)
 
       setBookings(formattedBookings)
       setOfferedRides(formattedRides)
+
     } catch (err) {
+
       setError(err.message || 'Something went wrong.')
+
     } finally {
+
       setLoading(false)
+
     }
   }
 
+  // Load dashboard when the page opens
   useEffect(() => {
-    fetchDashboardData()
-  }, [])
+
+    const controller = new AbortController()
+
+    const token = localStorage.getItem('carvoToken')
+
+    if (!token) {
+      navigate('/login', { replace: true })
+      return
+    }
+
+    loadDashboardData(token, controller.signal)
+      .then(({ formattedBookings, formattedRides }) => {
+
+        if (controller.signal.aborted) return
+
+        setBookings(formattedBookings)
+        setOfferedRides(formattedRides)
+
+      })
+      .catch((err) => {
+
+        if (controller.signal.aborted) return
+
+        setError(err.message || 'Something went wrong.')
+
+      })
+      .finally(() => {
+
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+
+      })
+
+    return () => {
+      controller.abort()
+    }
+
+  }, [navigate])
 
   const handleCancelBooking = async (bookingId) => {
     const confirmed = window.confirm(
@@ -203,29 +266,7 @@ function MyRides() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-          <Link to="/" className="text-2xl font-bold text-emerald-700">
-            carvo.
-          </Link>
 
-          <div className="flex items-center gap-3">
-            <Link
-              to="/rides"
-              className="hidden rounded-lg px-3 py-2 text-sm font-semibold hover:bg-slate-100 sm:block"
-            >
-              Find a ride
-            </Link>
-
-            <Link
-              to="/offer-ride"
-              className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
-            >
-              Offer a ride
-            </Link>
-          </div>
-        </nav>
-      </header>
 
       <main className="mx-auto max-w-6xl px-6 py-12">
         <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
