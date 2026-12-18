@@ -2,6 +2,7 @@ import CommunityGroups from '../components/CommunityGroups.jsx'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { communityRequest } from '../services/communityApi'
+import ConnectButton from '../components/ConnectButton.jsx'
 
 const emptyForm = {
     origin: '',
@@ -891,6 +892,14 @@ function Community() {
                                                     )}
 
                                             </div>
+
+                                            {/* Connect with Travel Buddy */}
+                                            {buddyTab === 'discover' && (
+                                                <ConnectButton
+                                                    userId={plan.userId}
+                                                    userName={plan.userName}
+                                                />
+                                            )}
 
                                         </article>
 
