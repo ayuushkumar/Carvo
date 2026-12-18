@@ -245,7 +245,7 @@ function ConnectButton({ userId, userName }) {
                     </p>
 
                     <p className="mt-1 text-xs text-blue-600">
-                        Respond from My Connections once available.
+                        Open My Connections to accept or reject this request.
                     </p>
 
                 </div>

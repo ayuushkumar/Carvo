@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { communityRequest } from '../services/communityApi'
 import ConnectButton from '../components/ConnectButton.jsx'
+import CommunityConnections from '../components/CommunityConnections.jsx'
 
 const emptyForm = {
     origin: '',
@@ -911,74 +912,11 @@ function Community() {
                     </section>
                 )}
 
-                {/* ====================================== */}
-                {/* COMMUNITY GROUPS                       */}
-                {/* ====================================== */}
+            {/* COMMUNITY GROUPS */}
+            {activeTab === 'groups' && <CommunityGroups />}
 
-                {/* COMMUNITY GROUPS */}
-                {activeTab === 'groups' && <CommunityGroups />}
-                    <section className="mt-8">
-
-                        <h2 className="text-2xl font-bold">
-                            Community Groups
-                        </h2>
-
-                        <p className="mt-2 text-slate-600">
-                            Discover college, city and route-based communities.
-                        </p>
-
-                        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center">
-
-                            <div className="text-5xl">
-                                👥
-                            </div>
-
-                            <h3 className="mt-4 text-xl font-bold">
-                                Find your community
-                            </h3>
-
-                            <p className="mt-2 text-slate-500">
-                                Group discovery will be connected shortly.
-                            </p>
-
-                        </div>
-
-                    </section>
-
-
-                {/* ====================================== */}
-                {/* MY CONNECTIONS                         */}
-                {/* ====================================== */}
-
-                {activeTab === 'connections' && (
-                    <section className="mt-8">
-
-                        <h2 className="text-2xl font-bold">
-                            My Connections
-                        </h2>
-
-                        <p className="mt-2 text-slate-600">
-                            Manage your travel buddies and connection requests.
-                        </p>
-
-                        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center">
-
-                            <div className="text-5xl">
-                                🔗
-                            </div>
-
-                            <h3 className="mt-4 text-xl font-bold">
-                                Build your travel network
-                            </h3>
-
-                            <p className="mt-2 text-slate-500">
-                                Connection management will be connected shortly.
-                            </p>
-
-                        </div>
-
-                    </section>
-                )}
+            {/* MY CONNECTIONS */}
+            {activeTab === 'connections' && <CommunityConnections />}
 
             </main>
 
