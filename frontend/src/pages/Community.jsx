@@ -1,9 +1,31 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { communityRequest } from '../services/communityApi'
+
+const emptyForm = {
+    origin: '',
+    destination: '',
+    departureTime: '',
+    description: '',
+}
 
 function Community() {
     const [activeTab, setActiveTab] = useState('buddies')
+    const [buddyTab, setBuddyTab] = useState('discover')
+
+    const [travelPlans, setTravelPlans] = useState([])
+    const [myPlans, setMyPlans] = useState([])
+
+    const [loadingPlans, setLoadingPlans] = useState(true)
+    const [planError, setPlanError] = useState('')
+    const [success, setSuccess] = useState('')
+    const [actionError, setActionError] = useState('')
+
+    const [showForm, setShowForm] = useState(false)
+    const [form, setForm] = useState({ ...emptyForm })
+    const [submitting, setSubmitting] = useState(false)
+    const [cancellingId, setCancellingId] = useState(null)
 
     const tabs = [
         { id: 'buddies', label: 'Travel Buddies', icon: '🤝' },
@@ -11,32 +33,195 @@ function Community() {
         { id: 'connections', label: 'My Connections', icon: '🔗' },
     ]
 
+    // Fetch available and personal travel plans
+    async function fetchTravelPlans() {
+        setLoadingPlans(true)
+        setPlanError('')
+
+        try {
+            const [available, personal] = await Promise.all([
+                communityRequest('/travel-plans'),
+                communityRequest('/travel-plans/my-plans'),
+            ])
+
+            setTravelPlans(available)
+            setMyPlans(personal)
+        } catch (error) {
+            setPlanError(error.message)
+        } finally {
+            setLoadingPlans(false)
+        }
+    }
+
+    useEffect(() => {
+        fetchTravelPlans()
+    }, [])
+
+    // Update form fields
+    function handleChange(event) {
+        const { name, value } = event.target
+
+        setForm((previous) => ({
+            ...previous,
+            [name]: value,
+        }))
+    }
+
+    // Create travel plan
+    async function createTravelPlan(event) {
+        event.preventDefault()
+
+        setActionError('')
+        setSuccess('')
+
+        const origin = form.origin.trim()
+        const destination = form.destination.trim()
+
+        if (!origin || !destination) {
+            setActionError('Please enter both locations.')
+            return
+        }
+
+        if (origin.toLowerCase() === destination.toLowerCase()) {
+            setActionError('Origin and destination must be different.')
+            return
+        }
+
+        if (
+            !form.departureTime ||
+            !Number.isFinite(new Date(form.departureTime).getTime()) ||
+            new Date(form.departureTime) <= new Date()
+        ) {
+            setActionError('Please select a future departure time.')
+            return
+        }
+
+        setSubmitting(true)
+
+        try {
+            await communityRequest('/travel-plans', 'POST', {
+                origin,
+                destination,
+                departureTime: form.departureTime,
+                description: form.description.trim(),
+            })
+
+            setForm({ ...emptyForm })
+            setShowForm(false)
+            setBuddyTab('my-plans')
+            setSuccess('Travel plan created successfully!')
+
+            await fetchTravelPlans()
+        } catch (error) {
+            setActionError(error.message)
+        } finally {
+            setSubmitting(false)
+        }
+    }
+
+    // Cancel travel plan
+    async function cancelTravelPlan(planId) {
+        const confirmed = window.confirm(
+            'Are you sure you want to cancel this travel plan?'
+        )
+
+        if (!confirmed) return
+
+        setActionError('')
+        setSuccess('')
+        setCancellingId(planId)
+
+        try {
+            await communityRequest(
+                `/travel-plans/${planId}`,
+                'DELETE'
+            )
+
+            setSuccess('Travel plan cancelled successfully.')
+
+            await fetchTravelPlans()
+        } catch (error) {
+            setActionError(error.message)
+        } finally {
+            setCancellingId(null)
+        }
+    }
+
+    // Format departure date
+    function formatDate(value) {
+        return new Date(value).toLocaleString('en-IN', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+        })
+    }
+
+    // Minimum departure time in local timezone
+    function getMinimumDateTime() {
+        const now = new Date()
+
+        now.setMinutes(
+            now.getMinutes() - now.getTimezoneOffset() + 1
+        )
+
+        return now.toISOString().slice(0, 16)
+    }
+
+    const displayedPlans =
+        buddyTab === 'discover' ? travelPlans : myPlans
+
+    const inputClass =
+        'w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100'
+
+    const primaryButton =
+        'rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50'
+
+    const secondaryButton =
+        'rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50'
+
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900">
 
             {/* Navigation */}
             <header className="border-b border-slate-200 bg-white">
                 <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-5">
-                    <Link to="/" className="text-2xl font-bold text-emerald-700">
+
+                    <Link
+                        to="/"
+                        className="text-2xl font-bold text-emerald-700"
+                    >
                         carvo.
                     </Link>
 
                     <div className="flex flex-wrap items-center gap-5">
-                        <Link to="/rides" className="text-sm font-medium hover:text-emerald-600">
+
+                        <Link
+                            to="/rides"
+                            className="text-sm font-medium hover:text-emerald-600"
+                        >
                             Find a Ride
                         </Link>
 
-                        <Link to="/my-rides" className="text-sm font-medium hover:text-emerald-600">
+                        <Link
+                            to="/my-rides"
+                            className="text-sm font-medium hover:text-emerald-600"
+                        >
                             My Rides
                         </Link>
 
-                        <Link to="/community" className="text-sm font-semibold text-emerald-700">
+                        <Link
+                            to="/community"
+                            className="text-sm font-semibold text-emerald-700"
+                        >
                             Community
                         </Link>
 
-                        <Link to="/profile" className="text-sm font-medium hover:text-emerald-600">
+                        <Link
+                            to="/profile"
+                            className="text-sm font-medium hover:text-emerald-600"
+                        >
                             Profile
                         </Link>
+
                     </div>
                 </nav>
             </header>
@@ -45,6 +230,7 @@ function Community() {
 
                 {/* Community Hero */}
                 <section className="rounded-3xl bg-emerald-700 p-8 text-white md:p-12">
+
                     <p className="text-sm font-semibold tracking-widest text-emerald-100">
                         BETTER JOURNEYS, TOGETHER
                     </p>
@@ -57,10 +243,12 @@ function Community() {
                         Find travel buddies, discover communities,
                         and connect with people going your way.
                     </p>
+
                 </section>
 
-                {/* Navigation Tabs */}
+                {/* Main Tabs */}
                 <div className="mt-8 flex flex-wrap gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+
                     {tabs.map((tab) => (
                         <button
                             key={tab.id}
@@ -75,36 +263,437 @@ function Community() {
                             {tab.icon} {tab.label}
                         </button>
                     ))}
+
                 </div>
 
-                {/* Travel Buddies */}
+                {/* ====================================== */}
+                {/* TRAVEL BUDDIES                         */}
+                {/* ====================================== */}
+
                 {activeTab === 'buddies' && (
                     <section className="mt-8">
-                        <h2 className="text-2xl font-bold">
-                            Find Travel Buddies
-                        </h2>
 
-                        <p className="mt-2 text-slate-600">
-                            Discover people travelling to similar destinations.
-                        </p>
+                        {/* Section Heading */}
+                        <div className="flex flex-wrap items-center justify-between gap-4">
 
-                        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center">
-                            <div className="text-5xl">🤝</div>
+                            <div>
+                                <h2 className="text-2xl font-bold">
+                                    Find Travel Buddies
+                                </h2>
 
-                            <h3 className="mt-4 text-xl font-bold">
-                                Your next travel buddy awaits
-                            </h3>
+                                <p className="mt-2 text-slate-600">
+                                    Discover people travelling to similar destinations.
+                                </p>
+                            </div>
 
-                            <p className="mt-2 text-slate-500">
-                                Travel plan discovery will be connected shortly.
-                            </p>
+                            <div className="flex flex-wrap gap-3">
+
+                                <button
+                                    type="button"
+                                    onClick={fetchTravelPlans}
+                                    disabled={loadingPlans || submitting || cancellingId !== null}
+                                    className={secondaryButton}
+                                >
+                                    ↻ Refresh
+                                </button>
+
+                                <button
+                                    type="button"
+                                    disabled={submitting}
+                                    onClick={() => {
+                                        setShowForm(!showForm)
+                                        setActionError('')
+                                        setSuccess('')
+                                    }}
+                                    className={primaryButton}
+                                >
+                                    {showForm
+                                        ? 'Close Form'
+                                        : '+ Create Travel Plan'}
+                                </button>
+
+                            </div>
                         </div>
+
+                        {/* Success Message */}
+                        {success && (
+                            <div
+                                role="status"
+                                className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 font-medium text-emerald-700"
+                            >
+                                {success}
+                            </div>
+                        )}
+
+                        {/* Action Error */}
+                        {actionError && (
+                            <div
+                                role="alert"
+                                className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 font-medium text-red-700"
+                            >
+                                {actionError}
+                            </div>
+                        )}
+
+                        {/* Create Travel Plan Form */}
+                        {showForm && (
+                            <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
+
+                                <h3 className="text-xl font-bold">
+                                    Create a Travel Plan
+                                </h3>
+
+                                <p className="mt-2 text-sm text-slate-500">
+                                    Tell the community where and when
+                                    you are planning to travel.
+                                </p>
+
+                                <form
+                                    onSubmit={createTravelPlan}
+                                    className="mt-6 grid gap-5 md:grid-cols-2"
+                                >
+
+                                    <div>
+                                        <label
+                                            htmlFor="origin"
+                                            className="mb-2 block text-sm font-semibold"
+                                        >
+                                            From
+                                        </label>
+
+                                        <input
+                                            id="origin"
+                                            type="text"
+                                            name="origin"
+                                            value={form.origin}
+                                            onChange={handleChange}
+                                            placeholder="e.g. Chandigarh"
+                                            maxLength={255}
+                                            required
+                                            className={inputClass}
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label
+                                            htmlFor="destination"
+                                            className="mb-2 block text-sm font-semibold"
+                                        >
+                                            To
+                                        </label>
+
+                                        <input
+                                            id="destination"
+                                            type="text"
+                                            name="destination"
+                                            value={form.destination}
+                                            onChange={handleChange}
+                                            placeholder="e.g. Delhi"
+                                            maxLength={255}
+                                            required
+                                            className={inputClass}
+                                        />
+                                    </div>
+
+                                    <div className="md:col-span-2">
+
+                                        <label
+                                            htmlFor="departureTime"
+                                            className="mb-2 block text-sm font-semibold"
+                                        >
+                                            Departure Date and Time
+                                        </label>
+
+                                        <input
+                                            id="departureTime"
+                                            type="datetime-local"
+                                            name="departureTime"
+                                            value={form.departureTime}
+                                            onChange={handleChange}
+                                            min={getMinimumDateTime()}
+                                            required
+                                            className={inputClass}
+                                        />
+
+                                    </div>
+
+                                    <div className="md:col-span-2">
+
+                                        <label
+                                            htmlFor="description"
+                                            className="mb-2 block text-sm font-semibold"
+                                        >
+                                            Description (Optional)
+                                        </label>
+
+                                        <textarea
+                                            id="description"
+                                            name="description"
+                                            value={form.description}
+                                            onChange={handleChange}
+                                            placeholder="Tell others about your travel plans..."
+                                            rows={4}
+                                            maxLength={500}
+                                            className={inputClass}
+                                        />
+
+                                        <p className="mt-1 text-right text-xs text-slate-500">
+                                            {form.description.length}/500
+                                        </p>
+
+                                    </div>
+
+                                    <div className="flex flex-wrap gap-3 md:col-span-2">
+
+                                        <button
+                                            type="submit"
+                                            disabled={submitting}
+                                            className={primaryButton}
+                                        >
+                                            {submitting
+                                                ? 'Creating...'
+                                                : 'Publish Travel Plan'}
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            disabled={submitting}
+                                            onClick={() => {
+                                                setShowForm(false)
+                                                setActionError('')
+                                            }}
+                                            className={secondaryButton}
+                                        >
+                                            Cancel
+                                        </button>
+
+                                    </div>
+
+                                </form>
+
+                            </div>
+                        )}
+
+                        {/* Travel Buddy Sub-Tabs */}
+                        <div className="mt-6 flex flex-wrap gap-3 border-b border-slate-200 pb-4">
+
+                            <button
+                                type="button"
+                                onClick={() => setBuddyTab('discover')}
+                                className={`rounded-xl px-5 py-3 text-sm font-semibold ${
+                                    buddyTab === 'discover'
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'text-slate-600 hover:bg-slate-100'
+                                }`}
+                            >
+                                Discover ({travelPlans.length})
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => setBuddyTab('my-plans')}
+                                className={`rounded-xl px-5 py-3 text-sm font-semibold ${
+                                    buddyTab === 'my-plans'
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'text-slate-600 hover:bg-slate-100'
+                                }`}
+                            >
+                                My Travel Plans ({myPlans.length})
+                            </button>
+
+                        </div>
+
+                        {/* Loading State */}
+                        {loadingPlans && (
+                            <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center">
+                                <p className="font-medium text-slate-600">
+                                    Loading travel plans...
+                                </p>
+                            </div>
+                        )}
+
+                        {/* API Error */}
+                        {!loadingPlans && planError && (
+                            <div
+                                role="alert"
+                                className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-6"
+                            >
+
+                                <p className="font-medium text-red-700">
+                                    {planError}
+                                </p>
+
+                                <Link
+                                    to="/login"
+                                    className="mt-3 inline-block font-semibold text-emerald-700 hover:underline"
+                                >
+                                    Go to login →
+                                </Link>
+
+                            </div>
+                        )}
+
+                        {/* Empty State */}
+                        {!loadingPlans &&
+                            !planError &&
+                            displayedPlans.length === 0 && (
+
+                                <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center">
+
+                                    <div className="text-5xl">
+                                        {buddyTab === 'discover' ? '🤝' : '📍'}
+                                    </div>
+
+                                    <h3 className="mt-4 text-xl font-bold">
+                                        {buddyTab === 'discover'
+                                            ? 'No travel buddies found'
+                                            : 'No travel plans created'}
+                                    </h3>
+
+                                    <p className="mt-2 text-slate-500">
+                                        {buddyTab === 'discover'
+                                            ? 'There are no available travel plans right now.'
+                                            : 'Create your first travel plan and find people going your way.'}
+                                    </p>
+
+                                    {buddyTab === 'my-plans' && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowForm(true)}
+                                            className={`mt-5 ${primaryButton}`}
+                                        >
+                                            + Create Travel Plan
+                                        </button>
+                                    )}
+
+                                </div>
+                            )}
+
+                        {/* Travel Plan Cards */}
+                        {!loadingPlans &&
+                            !planError &&
+                            displayedPlans.length > 0 && (
+
+                                <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+
+                                    {displayedPlans.map((plan) => (
+
+                                        <article
+                                            key={plan.id}
+                                            className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+                                        >
+
+                                            {/* User Details */}
+                                            <div className="flex items-center gap-3">
+
+                                                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-lg font-bold text-emerald-700">
+                                                    {plan.userName
+                                                        ?.charAt(0)
+                                                        .toUpperCase() || '?'}
+                                                </div>
+
+                                                <div>
+                                                    <h3 className="font-bold">
+                                                        {plan.userName}
+                                                    </h3>
+
+                                                    <p className="text-sm text-slate-500">
+                                                        {buddyTab === 'my-plans'
+                                                            ? 'Your travel plan'
+                                                            : 'Carvo member'}
+                                                    </p>
+                                                </div>
+
+                                            </div>
+
+                                            {/* Travel Route */}
+                                            <div className="mt-5 rounded-xl bg-slate-50 p-4">
+
+                                                <p className="text-xs font-semibold uppercase text-slate-500">
+                                                    Travel route
+                                                </p>
+
+                                                <p className="mt-2 break-words text-lg font-bold text-slate-900">
+                                                    {plan.origin} → {plan.destination}
+                                                </p>
+
+                                            </div>
+
+                                            {/* Departure */}
+                                            <div className="mt-4">
+
+                                                <p className="text-sm text-slate-500">
+                                                    Departure
+                                                </p>
+
+                                                <p className="mt-1 font-medium">
+                                                    {formatDate(plan.departureTime)}
+                                                </p>
+
+                                            </div>
+
+                                            {/* Description */}
+                                            {plan.description && (
+                                                <p className="mt-4 break-words text-sm leading-6 text-slate-600">
+                                                    {plan.description}
+                                                </p>
+                                            )}
+
+                                            {/* Status and Actions */}
+                                            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+
+                                                <span
+                                                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                                        plan.status === 'CANCELLED'
+                                                            ? 'bg-red-100 text-red-700'
+                                                            : plan.status === 'ACTIVE' &&
+                                                              new Date(plan.departureTime) <= new Date()
+                                                            ? 'bg-slate-100 text-slate-600'
+                                                            : 'bg-emerald-100 text-emerald-700'
+                                                    }`}
+                                                >
+                                                    {plan.status === 'ACTIVE' &&
+                                                    new Date(plan.departureTime) <= new Date()
+                                                        ? 'Past departure'
+                                                        : plan.status}
+                                                </span>
+
+                                                {buddyTab === 'my-plans' &&
+                                                    plan.status === 'ACTIVE' && (
+
+                                                        <button
+                                                            type="button"
+                                                            disabled={cancellingId !== null || submitting}
+                                                            onClick={() =>
+                                                                cancelTravelPlan(plan.id)
+                                                            }
+                                                            className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                                                        >
+                                                            {cancellingId === plan.id
+                                                                ? 'Cancelling...'
+                                                                : 'Cancel Plan'}
+                                                        </button>
+                                                    )}
+
+                                            </div>
+
+                                        </article>
+
+                                    ))}
+
+                                </div>
+                            )}
+
                     </section>
                 )}
 
-                {/* Community Groups */}
+                {/* ====================================== */}
+                {/* COMMUNITY GROUPS                       */}
+                {/* ====================================== */}
+
                 {activeTab === 'groups' && (
                     <section className="mt-8">
+
                         <h2 className="text-2xl font-bold">
                             Community Groups
                         </h2>
@@ -114,6 +703,7 @@ function Community() {
                         </p>
 
                         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center">
+
                             <div className="text-5xl">👥</div>
 
                             <h3 className="mt-4 text-xl font-bold">
@@ -123,13 +713,19 @@ function Community() {
                             <p className="mt-2 text-slate-500">
                                 Group discovery will be connected shortly.
                             </p>
+
                         </div>
+
                     </section>
                 )}
 
-                {/* Connections */}
+                {/* ====================================== */}
+                {/* MY CONNECTIONS                         */}
+                {/* ====================================== */}
+
                 {activeTab === 'connections' && (
                     <section className="mt-8">
+
                         <h2 className="text-2xl font-bold">
                             My Connections
                         </h2>
@@ -139,6 +735,7 @@ function Community() {
                         </p>
 
                         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center">
+
                             <div className="text-5xl">🔗</div>
 
                             <h3 className="mt-4 text-xl font-bold">
@@ -148,11 +745,14 @@ function Community() {
                             <p className="mt-2 text-slate-500">
                                 Connection management will be connected shortly.
                             </p>
+
                         </div>
+
                     </section>
                 )}
 
             </main>
+
         </div>
     )
 }
