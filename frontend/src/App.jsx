@@ -13,6 +13,7 @@ import Vehicles from './pages/Vehicles.jsx'
 import Reviews from './pages/Reviews.jsx'
 import Safety from './pages/Safety.jsx'
 import RideRescue from './pages/RideRescue.jsx'
+import Community from './pages/Community.jsx'
 
 function Home() {
     const [distance, setDistance] = useState('100')
@@ -119,6 +120,13 @@ function Home() {
                             aria-label="SOS: Open Ride Rescue"
                         >
                             🆘 SOS Help
+                        </Link>
+
+                        <Link
+                            to="/community"
+                            className="text-sm font-medium text-slate-700 hover:text-emerald-600"
+                        >
+                            Community
                         </Link>
                     </div>
                 </nav>
@@ -469,6 +477,7 @@ function App() {
             <Route path="/reviews" element={<Reviews />} />
             <Route path="/safety" element={<Safety />} />
             <Route path="/ride-rescue" element={<RideRescue />} />
+            <Route path="/community" element={<Community />} />
         </Routes>
     )
 }
