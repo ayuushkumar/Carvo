@@ -7,6 +7,7 @@ import com.carvo.backend.entity.ConnectionRequest;
 import com.carvo.backend.entity.User;
 import com.carvo.backend.repository.ConnectionRequestRepository;
 import com.carvo.backend.repository.UserRepository;
+import org.springframework.transaction.annotation.Isolation;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -48,7 +49,7 @@ public class ConnectionRequestService {
     }
 
     // Send a connection request
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ConnectionRequest sendRequest(
             CreateConnectionRequest request,
             String authenticatedEmail
