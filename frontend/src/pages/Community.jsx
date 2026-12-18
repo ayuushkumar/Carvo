@@ -1,4 +1,4 @@
-
+import CommunityGroups from '../components/CommunityGroups.jsx'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { communityRequest } from '../services/communityApi'
@@ -906,7 +906,8 @@ function Community() {
                 {/* COMMUNITY GROUPS                       */}
                 {/* ====================================== */}
 
-                {activeTab === 'groups' && (
+                {/* COMMUNITY GROUPS */}
+                {activeTab === 'groups' && <CommunityGroups />}
                     <section className="mt-8">
 
                         <h2 className="text-2xl font-bold">
@@ -934,7 +935,7 @@ function Community() {
                         </div>
 
                     </section>
-                )}
+
 
                 {/* ====================================== */}
                 {/* MY CONNECTIONS                         */}
