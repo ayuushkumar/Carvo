@@ -32,29 +32,48 @@ const primaryButton =
 const secondaryButton =
     'rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50'
 
-function CommunityGroups() {
-    const [groupTab, setGroupTab] = useState('discover')
+const dangerButton =
+    'rounded-xl border border-red-200 px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50'
 
+function CommunityGroups() {
+
+    // Group states
+    const [groupTab, setGroupTab] = useState('discover')
     const [groups, setGroups] = useState([])
     const [myGroups, setMyGroups] = useState([])
 
+    // Loading and message states
     const [loading, setLoading] = useState(true)
     const [submitting, setSubmitting] = useState(false)
-
     const [error, setError] = useState('')
     const [actionError, setActionError] = useState('')
     const [success, setSuccess] = useState('')
 
+    // Search and filter states
     const [category, setCategory] = useState('ALL')
     const [keyword, setKeyword] = useState('')
     const [appliedKeyword, setAppliedKeyword] = useState('')
 
+    // Create group states
     const [showForm, setShowForm] = useState(false)
     const [form, setForm] = useState({ ...emptyForm })
 
-    const busy = loading || submitting
+    // Membership states
+    const [processingGroupId, setProcessingGroupId] = useState(null)
 
-    // Fetch community groups and personal memberships
+    // Group member states
+    const [selectedGroup, setSelectedGroup] = useState(null)
+    const [members, setMembers] = useState([])
+    const [loadingMembers, setLoadingMembers] = useState(false)
+    const [membersError, setMembersError] = useState('')
+
+    const busy =
+        loading ||
+        submitting ||
+        processingGroupId !== null ||
+        loadingMembers
+
+    // Fetch groups and personal memberships
     async function fetchGroups(
         selectedCategory = category,
         searchKeyword = appliedKeyword
@@ -84,7 +103,6 @@ function CommunityGroups() {
                 communityRequest('/groups/my-groups'),
             ])
 
-            // Combine keyword search with category filtering
             const filteredGroups =
                 selectedCategory === 'ALL'
                     ? available
@@ -94,6 +112,7 @@ function CommunityGroups() {
 
             setGroups(filteredGroups)
             setMyGroups(personal)
+
         } catch (error) {
             setError(error.message)
         } finally {
@@ -117,7 +136,7 @@ function CommunityGroups() {
         await fetchGroups(category, searchKeyword)
     }
 
-    // Filter groups by category
+    // Filter groups
     async function filterGroups(selectedCategory) {
         setCategory(selectedCategory)
 
@@ -127,7 +146,7 @@ function CommunityGroups() {
         )
     }
 
-    // Reset search and category
+    // Reset filters
     async function resetFilters() {
         setKeyword('')
         setAppliedKeyword('')
@@ -136,7 +155,7 @@ function CommunityGroups() {
         await fetchGroups('ALL', '')
     }
 
-    // Update create group form
+    // Update form fields
     function handleChange(event) {
         const { name, value } = event.target
 
@@ -146,7 +165,7 @@ function CommunityGroups() {
         }))
     }
 
-    // Create a new community group
+    // Create group
     async function createGroup(event) {
         event.preventDefault()
 
@@ -182,11 +201,111 @@ function CommunityGroups() {
             )
 
             await fetchGroups()
+
         } catch (error) {
             setActionError(error.message)
         } finally {
             setSubmitting(false)
         }
+    }
+
+    // Join group
+    async function joinGroup(group) {
+        setActionError('')
+        setSuccess('')
+        setProcessingGroupId(group.id)
+
+        try {
+            await communityRequest(
+                `/groups/${group.id}/join`,
+                'POST'
+            )
+
+            setSuccess(
+                `You successfully joined ${group.name}!`
+            )
+
+            await fetchGroups()
+
+        } catch (error) {
+            setActionError(error.message)
+        } finally {
+            setProcessingGroupId(null)
+        }
+    }
+
+    // Leave group
+    async function leaveGroup(group) {
+        const confirmed = window.confirm(
+            `Are you sure you want to leave ${group.name}?`
+        )
+
+        if (!confirmed) return
+
+        setActionError('')
+        setSuccess('')
+        setProcessingGroupId(group.id)
+
+        try {
+            await communityRequest(
+                `/groups/${group.id}/leave`,
+                'DELETE'
+            )
+
+            if (selectedGroup?.id === group.id) {
+                closeMembers()
+            }
+
+            setSuccess(
+                `You have left ${group.name}.`
+            )
+
+            await fetchGroups()
+
+        } catch (error) {
+            setActionError(error.message)
+        } finally {
+            setProcessingGroupId(null)
+        }
+    }
+
+    // Fetch group members
+    async function viewMembers(group) {
+        setSelectedGroup(group)
+        setMembers([])
+        setMembersError('')
+        setLoadingMembers(true)
+
+        try {
+            const data = await communityRequest(
+                `/groups/${group.id}/members`
+            )
+
+            setMembers(data)
+
+        } catch (error) {
+            setMembersError(error.message)
+        } finally {
+            setLoadingMembers(false)
+        }
+    }
+
+    // Close members panel
+    function closeMembers() {
+        setSelectedGroup(null)
+        setMembers([])
+        setMembersError('')
+    }
+
+    // Format joined date
+    function formatDate(value) {
+        if (!value) return 'Unavailable'
+
+        return new Date(value).toLocaleDateString('en-IN', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+        })
     }
 
     const displayedGroups =
@@ -229,9 +348,7 @@ function CommunityGroups() {
                         }}
                         className={primaryButton}
                     >
-                        {showForm
-                            ? 'Close Form'
-                            : '+ Create Group'}
+                        {showForm ? 'Close Form' : '+ Create Group'}
                     </button>
 
                 </div>
@@ -311,22 +428,13 @@ function CommunityGroups() {
                                 onChange={handleChange}
                                 className={inputClass}
                             >
-                                <option value="COLLEGE">
-                                    College
-                                </option>
-
-                                <option value="CITY">
-                                    City
-                                </option>
-
-                                <option value="ROUTE">
-                                    Route
-                                </option>
+                                <option value="COLLEGE">College</option>
+                                <option value="CITY">City</option>
+                                <option value="ROUTE">Route</option>
                             </select>
                         </div>
 
                         <div className="md:col-span-2">
-
                             <label
                                 htmlFor="group-location"
                                 className="mb-2 block text-sm font-semibold"
@@ -345,11 +453,9 @@ function CommunityGroups() {
                                 required
                                 className={inputClass}
                             />
-
                         </div>
 
                         <div className="md:col-span-2">
-
                             <label
                                 htmlFor="group-description"
                                 className="mb-2 block text-sm font-semibold"
@@ -371,7 +477,6 @@ function CommunityGroups() {
                             <p className="mt-1 text-right text-xs text-slate-500">
                                 {form.description.length}/500
                             </p>
-
                         </div>
 
                         <div className="flex flex-wrap gap-3 md:col-span-2">
@@ -399,7 +504,6 @@ function CommunityGroups() {
                             </button>
 
                         </div>
-
                     </form>
                 </div>
             )}
@@ -433,7 +537,7 @@ function CommunityGroups() {
 
             </div>
 
-            {/* Search and Category Filters */}
+            {/* Search and Filters */}
             {groupTab === 'discover' && (
                 <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
 
@@ -481,7 +585,6 @@ function CommunityGroups() {
 
                     </form>
 
-                    {/* Category Buttons */}
                     <div className="mt-5 flex flex-wrap gap-2">
 
                         {categories.map((item) => (
@@ -509,6 +612,140 @@ function CommunityGroups() {
                             Showing results for "{appliedKeyword}"
                         </p>
                     )}
+
+                </div>
+            )}
+
+            {/* ====================================== */}
+            {/* GROUP MEMBERS PANEL                    */}
+            {/* ====================================== */}
+
+            {selectedGroup && (
+                <div className="mt-6 rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm">
+
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+
+                        <div>
+                            <h3 className="text-xl font-bold">
+                                Group Members
+                            </h3>
+
+                            <p className="mt-1 text-sm text-slate-500">
+                                {selectedGroup.name}
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                    viewMembers(selectedGroup)
+                                }
+                                className={secondaryButton}
+                            >
+                                ↻ Refresh
+                            </button>
+
+                            <button
+                                type="button"
+                                disabled={loadingMembers}
+                                onClick={closeMembers}
+                                className={secondaryButton}
+                            >
+                                ✕ Close
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                    {loadingMembers && (
+                        <p className="mt-6 text-center text-slate-500">
+                            Loading group members...
+                        </p>
+                    )}
+
+                    {!loadingMembers && membersError && (
+                        <p
+                            role="alert"
+                            className="mt-6 rounded-xl bg-red-50 p-4 text-red-700"
+                        >
+                            {membersError}
+                        </p>
+                    )}
+
+                    {!loadingMembers &&
+                        !membersError &&
+                        members.length === 0 && (
+                            <p className="mt-6 text-center text-slate-500">
+                                No members found.
+                            </p>
+                        )}
+
+                    {!loadingMembers &&
+                        !membersError &&
+                        members.length > 0 && (
+
+                            <div className="mt-6">
+
+                                <p className="mb-4 text-sm font-semibold text-slate-600">
+                                    {members.length}{' '}
+                                    {members.length === 1
+                                        ? 'member'
+                                        : 'members'}
+                                </p>
+
+                                <div className="divide-y divide-slate-100">
+
+                                    {members.map((member) => (
+
+                                        <div
+                                            key={member.membershipId}
+                                            className="flex flex-wrap items-center justify-between gap-4 py-4"
+                                        >
+
+                                            <div className="flex items-center gap-3">
+
+                                                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-100 font-bold text-emerald-700">
+                                                    {member.userName
+                                                        ?.charAt(0)
+                                                        .toUpperCase() || '?'}
+                                                </div>
+
+                                                <div>
+                                                    <p className="font-semibold">
+                                                        {member.userName}
+                                                    </p>
+
+                                                    <p className="mt-1 text-xs text-slate-500">
+                                                        Joined {formatDate(member.joinedAt)}
+                                                    </p>
+                                                </div>
+
+                                            </div>
+
+                                            <span
+                                                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                                    member.role === 'ADMIN'
+                                                        ? 'bg-emerald-100 text-emerald-700'
+                                                        : 'bg-slate-100 text-slate-600'
+                                                }`}
+                                            >
+                                                {member.role === 'ADMIN'
+                                                    ? 'Admin'
+                                                    : 'Member'}
+                                            </span>
+
+                                        </div>
+
+                                    ))}
+
+                                </div>
+
+                            </div>
+                        )}
 
                 </div>
             )}
@@ -595,7 +832,10 @@ function CommunityGroups() {
                     </div>
                 )}
 
-            {/* Community Group Cards */}
+            {/* ====================================== */}
+            {/* COMMUNITY GROUP CARDS                  */}
+            {/* ====================================== */}
+
             {!loading &&
                 !error &&
                 displayedGroups.length > 0 && (
@@ -607,6 +847,12 @@ function CommunityGroups() {
                             const membership = myGroups.find(
                                 (item) => item.id === group.id
                             )
+
+                            const isAdmin =
+                                membership?.role === 'ADMIN'
+
+                            const isProcessing =
+                                processingGroupId === group.id
 
                             return (
                                 <article
@@ -632,7 +878,6 @@ function CommunityGroups() {
                                             </p>
 
                                         </div>
-
                                     </div>
 
                                     {/* Category and Role */}
@@ -644,7 +889,7 @@ function CommunityGroups() {
 
                                         {membership && (
                                             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-                                                {membership.role === 'ADMIN'
+                                                {isAdmin
                                                     ? 'Admin'
                                                     : 'Joined'}
                                             </span>
@@ -652,7 +897,7 @@ function CommunityGroups() {
 
                                     </div>
 
-                                    {/* Group Description */}
+                                    {/* Description */}
                                     <p className="mt-4 flex-1 break-words text-sm leading-6 text-slate-600">
                                         {group.description ||
                                             'No description provided.'}
@@ -674,19 +919,72 @@ function CommunityGroups() {
 
                                     </div>
 
-                                    {/* Membership Status */}
+                                    {/* Membership Actions */}
                                     <div className="mt-5 border-t border-slate-100 pt-4">
 
-                                        {membership ? (
-                                            <p className="text-sm font-semibold text-emerald-700">
-                                                {membership.role === 'ADMIN'
-                                                    ? '✓ You are the group admin'
-                                                    : '✓ You are a member'}
-                                            </p>
+                                        {!membership ? (
+
+                                            <button
+                                                type="button"
+                                                disabled={busy}
+                                                onClick={() =>
+                                                    joinGroup(group)
+                                                }
+                                                className={`w-full ${primaryButton}`}
+                                            >
+                                                {isProcessing
+                                                    ? 'Joining...'
+                                                    : '+ Join Group'}
+                                            </button>
+
                                         ) : (
-                                            <p className="text-sm text-slate-500">
-                                                Open community
-                                            </p>
+
+                                            <div>
+
+                                                <p className="mb-3 text-sm font-semibold text-emerald-700">
+                                                    {isAdmin
+                                                        ? '✓ You are the group admin'
+                                                        : '✓ You are a member'}
+                                                </p>
+
+                                                <div className="flex flex-wrap gap-2">
+
+                                                    <button
+                                                        type="button"
+                                                        disabled={busy}
+                                                        onClick={() =>
+                                                            viewMembers(group)
+                                                        }
+                                                        className={`flex-1 ${secondaryButton}`}
+                                                    >
+                                                        👥 View Members
+                                                    </button>
+
+                                                    {!isAdmin && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={busy}
+                                                            onClick={() =>
+                                                                leaveGroup(group)
+                                                            }
+                                                            className={dangerButton}
+                                                        >
+                                                            {isProcessing
+                                                                ? 'Leaving...'
+                                                                : 'Leave Group'}
+                                                        </button>
+                                                    )}
+
+                                                </div>
+
+                                                {isAdmin && (
+                                                    <p className="mt-3 text-xs text-slate-500">
+                                                        Group admins cannot leave their own community.
+                                                    </p>
+                                                )}
+
+                                            </div>
+
                                         )}
 
                                     </div>
