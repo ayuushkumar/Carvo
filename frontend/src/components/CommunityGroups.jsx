@@ -120,9 +120,42 @@ function CommunityGroups() {
         }
     }
 
-    useEffect(() => {
-        fetchGroups('ALL', '')
-    }, [])
+useEffect(() => {
+
+    let active = true
+
+    Promise.all([
+        communityRequest('/groups'),
+        communityRequest('/groups/my-groups'),
+    ])
+        .then(([available, personal]) => {
+
+            if (!active) return
+
+            setGroups(available)
+            setMyGroups(personal)
+
+        })
+        .catch((error) => {
+
+            if (!active) return
+
+            setError(error.message)
+
+        })
+        .finally(() => {
+
+            if (active) {
+                setLoading(false)
+            }
+
+        })
+
+    return () => {
+        active = false
+    }
+
+}, [])
 
     // Search groups
     async function searchGroups(event) {

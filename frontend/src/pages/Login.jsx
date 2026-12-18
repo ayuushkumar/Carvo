@@ -1,8 +1,14 @@
+
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth.js";
 
 function Login() {
+
     const navigate = useNavigate();
+    const location = useLocation();
+
+    const { login } = useAuth();
 
     const [formData, setFormData] = useState({
         email: "",
@@ -13,20 +19,25 @@ function Login() {
     const [loading, setLoading] = useState(false);
 
     function handleChange(event) {
+
         const { name, value } = event.target;
 
         setFormData((previous) => ({
             ...previous,
             [name]: value,
         }));
+
     }
 
     async function handleSubmit(event) {
+
         event.preventDefault();
+
         setError("");
         setLoading(true);
 
         try {
+
             const response = await fetch(
                 "http://localhost:8080/api/auth/login",
                 {
@@ -41,41 +52,68 @@ function Login() {
             const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
+
                 throw new Error(
                     data.message ||
                     data.detail ||
                     "Invalid email or password."
                 );
+
             }
 
             if (!data.token) {
-                throw new Error("Login succeeded, but no token was returned.");
+
+                throw new Error(
+                    "Login succeeded, but no token was returned."
+                );
+
             }
 
-            // Store the JWT for subsequent authenticated API requests.
-            localStorage.setItem("carvoToken", data.token);
-            localStorage.setItem("carvoUser", JSON.stringify({
-                id: data.id,
-                fullName: data.fullName,
-                email: data.email,
-            }));
+            // Update global authentication state
+            // AuthContext also saves the JWT and user details
 
-            navigate("/profile");
+            login(data);
+
+            // Redirect to the profile page
+
+            const requestedPage = location.state?.from;
+
+            const redirectTo =
+                typeof requestedPage === "string" &&
+                requestedPage.startsWith("/") &&
+                !requestedPage.startsWith("//") &&
+                !requestedPage.includes("\\")
+                    ? requestedPage
+                    : "/profile";
+
+            navigate(redirectTo, { replace: true });
+
         } catch (err) {
+
             setError(
                 err instanceof TypeError
                     ? "Cannot connect to the server. Please try again."
                     : err.message
             );
+
         } finally {
+
             setLoading(false);
+
         }
+
     }
 
     return (
+
         <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+
             <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
-                <Link to="/" className="text-2xl font-bold text-emerald-700">
+
+                <Link
+                    to="/"
+                    className="text-2xl font-bold text-emerald-700"
+                >
                     carvo.
                 </Link>
 
@@ -87,11 +125,22 @@ function Login() {
                     Log in to continue your journey.
                 </p>
 
-                <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+                <form
+                    onSubmit={handleSubmit}
+                    className="mt-8 space-y-5"
+                >
+
+                    {/* Email Address */}
+
                     <div>
-                        <label htmlFor="email" className="mb-2 block text-sm font-medium">
+
+                        <label
+                            htmlFor="email"
+                            className="mb-2 block text-sm font-medium"
+                        >
                             Email address
                         </label>
+
                         <input
                             id="email"
                             name="email"
@@ -103,12 +152,21 @@ function Login() {
                             required
                             className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
                         />
+
                     </div>
 
+
+                    {/* Password */}
+
                     <div>
-                        <label htmlFor="password" className="mb-2 block text-sm font-medium">
+
+                        <label
+                            htmlFor="password"
+                            className="mb-2 block text-sm font-medium"
+                        >
                             Password
                         </label>
+
                         <input
                             id="password"
                             name="password"
@@ -120,32 +178,60 @@ function Login() {
                             required
                             className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
                         />
+
                     </div>
 
+
+                    {/* Error Message */}
+
                     {error && (
-                        <p role="alert" className="text-sm text-red-600">
+
+                        <p
+                            role="alert"
+                            className="text-sm text-red-600"
+                        >
                             {error}
                         </p>
+
                     )}
+
+
+                    {/* Login Button */}
 
                     <button
                         type="submit"
                         disabled={loading}
                         className="w-full rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
                     >
+
                         {loading ? "Logging in..." : "Log in"}
+
                     </button>
+
                 </form>
 
+
+                {/* Signup Link */}
+
                 <p className="mt-6 text-center text-sm text-slate-600">
+
                     Don't have an account?{" "}
-                    <Link to="/signup" className="font-semibold text-emerald-700 hover:underline">
+
+                    <Link
+                        to="/signup"
+                        className="font-semibold text-emerald-700 hover:underline"
+                    >
                         Sign up
                     </Link>
+
                 </p>
+
             </div>
+
         </div>
+
     );
+
 }
 
 export default Login;

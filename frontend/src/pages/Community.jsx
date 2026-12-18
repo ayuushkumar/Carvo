@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom'
 import { communityRequest } from '../services/communityApi'
 import ConnectButton from '../components/ConnectButton.jsx'
 import CommunityConnections from '../components/CommunityConnections.jsx'
-import { ConnectionProvider, useConnections } from '../context/ConnectionContext.jsx'
+import { ConnectionProvider } from '../context/ConnectionContext.jsx'
+import { useConnections } from '../hooks/useConnections.js'
 
 const emptyForm = {
     origin: '',
@@ -266,49 +267,7 @@ useEffect(() => {
         <div className="min-h-screen bg-slate-50 text-slate-900">
 
             {/* Navigation */}
-            <header className="border-b border-slate-200 bg-white">
-                <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-5">
 
-                    <Link
-                        to="/"
-                        className="text-2xl font-bold text-emerald-700"
-                    >
-                        carvo.
-                    </Link>
-
-                    <div className="flex flex-wrap items-center gap-5">
-
-                        <Link
-                            to="/rides"
-                            className="text-sm font-medium hover:text-emerald-600"
-                        >
-                            Find a Ride
-                        </Link>
-
-                        <Link
-                            to="/my-rides"
-                            className="text-sm font-medium hover:text-emerald-600"
-                        >
-                            My Rides
-                        </Link>
-
-                        <Link
-                            to="/community"
-                            className="text-sm font-semibold text-emerald-700"
-                        >
-                            Community
-                        </Link>
-
-                        <Link
-                            to="/profile"
-                            className="text-sm font-medium hover:text-emerald-600"
-                        >
-                            Profile
-                        </Link>
-
-                    </div>
-                </nav>
-            </header>
 
             <main className="mx-auto max-w-6xl px-6 py-10">
 

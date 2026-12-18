@@ -68,28 +68,7 @@ export default function Vehicles() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900">
-            <header className="border-b border-slate-200 bg-white">
-                <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
-                    <Link to="/" className="text-2xl font-bold tracking-tight text-emerald-700">
-                        carvo.
-                    </Link>
 
-                    <nav className="flex flex-wrap items-center gap-4 text-sm font-medium">
-                        <Link to="/rides" className="text-slate-600 hover:text-emerald-700">
-                            Find a ride
-                        </Link>
-                        <Link to="/offer-ride" className="text-slate-600 hover:text-emerald-700">
-                            Offer a Ride
-                        </Link>
-                        <Link to="/my-rides" className="text-slate-600 hover:text-emerald-700">
-                            My Rides
-                        </Link>
-                        <Link to="/profile" className="text-slate-600 hover:text-emerald-700">
-                            Profile
-                        </Link>
-                    </nav>
-                </div>
-            </header>
 
             <main className="mx-auto max-w-5xl px-6 py-10">
                 <Link to="/" className="text-sm font-medium text-emerald-700 hover:underline">

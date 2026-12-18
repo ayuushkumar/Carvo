@@ -113,23 +113,7 @@ function OfferRide() {
         <div className="min-h-screen bg-slate-50 text-slate-900">
 
             {/* Header */}
-            <header className="border-b border-slate-200 bg-white">
-                <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-                    <Link
-                        to="/"
-                        className="text-2xl font-bold text-emerald-700"
-                    >
-                        carvo.
-                    </Link>
 
-                    <Link
-                        to="/rides"
-                        className="text-sm font-semibold text-slate-600 hover:text-emerald-700"
-                    >
-                        Find a ride
-                    </Link>
-                </nav>
-            </header>
 
             <main className="mx-auto max-w-4xl px-6 py-12">
 

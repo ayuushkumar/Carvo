@@ -1,7 +1,5 @@
 
 import {
-    createContext,
-    useContext,
     useState,
     useEffect,
     useRef,
@@ -9,8 +7,7 @@ import {
 } from 'react'
 
 import { communityRequest } from '../services/communityApi'
-
-const ConnectionContext = createContext(null)
+import { ConnectionContext } from './ConnectionContextBase.js'
 
 export function ConnectionProvider({ children }) {
 
@@ -196,20 +193,4 @@ export function ConnectionProvider({ children }) {
         </ConnectionContext.Provider>
 
     )
-}
-
-// Custom hook for accessing shared connection data
-export function useConnections() {
-
-    const context = useContext(ConnectionContext)
-
-    if (!context) {
-
-        throw new Error(
-            'useConnections must be used inside ConnectionProvider.'
-        )
-
-    }
-
-    return context
 }
